@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -294,6 +294,39 @@ function previewRow(icon, label, color, value, empty) {
   </div>`;
 }
 
+// ── Partial update: preview only ──
+function updatePreview() {
+  const val = parseFloat(amount) || 0;
+  const previewEl = document.getElementById("deposit-preview");
+  const wBucketBtns = document.querySelectorAll(".wbucket-btn");
+
+  if (previewEl) {
+    previewEl.innerHTML = val > 0 ? renderDepositPreview(val, depositMode === "classic" ? preview5050(state, val) : null) : "";
+  }
+  // update withdraw bucket remaining display
+  if (wBucketBtns.length) {
+    WITHDRAW_BUCKETS.forEach((b, i) => {
+      const btn = wBucketBtns[i];
+      if (!btn) return;
+      let remainEl = btn.querySelector(".remain");
+      if (wBucket === b.key && val > 0) {
+        const remain = fmt(Math.max(0, state[b.key] - val));
+        const color = state[b.key] - val < 0 ? "#f87171" : b.color;
+        if (!remainEl) {
+          remainEl = document.createElement("div");
+          remainEl.className = "mono remain";
+          remainEl.style.cssText = "font-size:9px;margin-top:1px;";
+          btn.appendChild(remainEl);
+        }
+        remainEl.style.color = color;
+        remainEl.textContent = "→ " + remain;
+      } else if (remainEl) {
+        remainEl.remove();
+      }
+    });
+  }
+}
+
 // ── Main render ──
 function render() {
   const val   = parseFloat(amount) || 0;
@@ -390,10 +423,18 @@ function render() {
   const inp = document.getElementById("main-input");
   if (inp) {
     inp.value = amount;
-    inp.addEventListener("input", e => { amount = e.target.value; render(); });
+    inp.addEventListener("input", e => {
+      amount = e.target.value;
+      updatePreview(); // only update preview, don't re-render
+    });
     inp.addEventListener("keydown", e => {
       if (e.key === "Enter") { tab === "deposit" ? doDeposit() : doWithdraw(); }
     });
+    // keep focus if we just re-rendered due to a button press
+    if (document.activeElement !== inp && window._refocusInput) {
+      inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+      window._refocusInput = false;
+    }
   }
 }
 
@@ -413,7 +454,7 @@ function renderDeposit(val, p) {
       <input id="main-input" type="number" placeholder="0.00" min="0" step="0.01" inputmode="decimal"
         style="flex:1;background:#1c1c27;border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:12px 16px;font-family:'DM Mono',monospace;font-size:22px;font-weight:500;color:#f0eff5;width:100%;outline:none;" />
     </div>
-    ${val > 0 ? renderDepositPreview(val, p) : ""}
+    <div id="deposit-preview">${val > 0 ? renderDepositPreview(val, p) : ""}</div>
     <button class="action-btn" onclick="doDeposit()" style="background:#a78bfa;color:#0a0a0f;">Deposit</button>
   </div>`;
 }
