@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Vault" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <title>Vault · 50/30/20</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html { height: 100%; background: #0a0a0f; }
+    body { min-height: 100dvh; background: #0a0a0f; color: #f0eff5; font-family: 'Syne', sans-serif; overscroll-behavior: none; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    input[type=number] { -moz-appearance: textfield; }
+    #root { max-width: 420px; margin: 0 auto; padding: 0 0 110px; }
+
+    .toast {
+      position: fixed; bottom: max(24px, env(safe-area-inset-bottom));
+      left: 50%; transform: translateX(-50%) translateY(80px);
+      background: #1c1c27; border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px; padding: 11px 20px; font-size: 13px; font-weight: 600;
+      z-index: 9999; transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s;
+      opacity: 0; white-space: nowrap; font-family: 'Syne', sans-serif;
+      pointer-events: none;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast.success { border-color: rgba(74,222,128,0.35); color: #4ade80; }
+    .toast.error   { border-color: rgba(248,113,113,0.35); color: #f87171; }
+
+    @keyframes slideIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
+    .slide-in { animation: slideIn 0.2s ease; }
+
+    /* Tabs */
+    .main-tab {
+      flex: 1; padding: 11px 6px;
+      border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;
+      background: #13131a; color: #6b6a7d;
+      font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 700;
+      letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .main-tab.dep.active  { background: rgba(167,139,250,0.15); border-color: #a78bfa; color: #a78bfa; }
+    .main-tab.with.active { background: rgba(248,113,113,0.12); border-color: #f87171; color: #f87171; }
+    .main-tab.led.active  { background: rgba(96,165,250,0.12);  border-color: #60a5fa; color: #60a5fa; }
+
+    .dmode-btn {
+      flex: 1; padding: 10px 4px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.07); background: #1c1c27; color: #6b6a7d;
+      font-family: 'Syne', sans-serif; font-size: 10px; font-weight: 700;
+      letter-spacing: 0.03em; text-transform: uppercase; cursor: pointer;
+      transition: all 0.15s; line-height: 1.5; text-align: center;
+    }
+    .dmode-btn.active { background: rgba(167,139,250,0.15); border-color: #a78bfa; color: #a78bfa; }
+
+    .action-btn {
+      width: 100%; padding: 14px; border-radius: 12px; border: none;
+      font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .action-btn:active { filter: brightness(0.9); transform: scale(0.98); }
+
+    .wbucket-btn {
+      padding: 10px 6px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.07); background: #1c1c27; color: #6b6a7d;
+      font-family: 'Syne', sans-serif; font-size: 10px; font-weight: 700;
+      letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+      transition: all 0.15s; line-height: 1.5; width: 100%;
+    }
+
+    .clear-btn {
+      background: none; border: none; color: #6b6a7d;
+      font-family: 'DM Mono', monospace; font-size: 10px; cursor: pointer;
+      letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 6px;
+      border-radius: 4px; transition: color 0.15s;
+    }
+    .clear-btn:hover { color: #f87171; }
+
+    .view-toggle {
+      display: flex; gap: 4px; background: #13131a;
+      border: 1px solid rgba(255,255,255,0.07); border-radius: 8px; padding: 3px;
+    }
+    .vt-btn {
+      flex: 1; padding: 5px 8px; border: none; border-radius: 5px;
+      background: transparent; color: #6b6a7d;
+      font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+      letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .vt-btn.active { background: #1c1c27; color: #f0eff5; }
+
+    .overflow-badge {
+      display: inline-flex; align-items: center;
+      background: rgba(96,165,250,0.12); border: 1px solid rgba(96,165,250,0.25);
+      border-radius: 5px; padding: 1px 5px; font-size: 9px; color: #60a5fa;
+      font-family: 'DM Mono', monospace; margin-left: 4px; white-space: nowrap;
+    }
+    .full-badge {
+      display: inline-flex; align-items: center;
+      background: rgba(167,139,250,0.12); border: 1px solid rgba(167,139,250,0.25);
+      border-radius: 5px; padding: 1px 5px; font-size: 9px; color: #a78bfa;
+      font-family: 'DM Mono', monospace; margin-left: 4px;
+      letter-spacing: 0.06em; text-transform: uppercase;
+    }
+
+    .ledger-month { background: #13131a; border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; overflow: hidden; margin-bottom: 8px; }
+    .ledger-header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .ledger-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; }
+    .ledger-row + .ledger-row { border-top: 1px solid rgba(255,255,255,0.04); }
+    .net-positive { color: #4ade80; }
+    .net-negative  { color: #f87171; }
+
+    .bar-track { height: 7px; background: #1c1c27; border-radius: 4px; overflow: hidden; }
+    .bar-fill  { height: 100%; border-radius: 4px; transition: width 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+
+    .mono { font-family: 'DM Mono', monospace; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Constants ──
+const STORAGE_KEY = "vault_state_v3";
+const SHORT_MAX = 30000;
+const LONG_MAX  = 180000;
+
+// ── Helpers ──
+const fmt = n => "₱" + Number(n).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (val, max) => Math.min((val / max) * 100, 100);
+const now = () => new Date();
+const monthKey = d => { const dt = typeof d === "string" ? new Date(d) : d; return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}`; };
+const monthLabel = key => { const [y,m] = key.split("-"); return new Date(+y,+m-1,1).toLocaleDateString("en-PH",{month:"long",year:"numeric"}); };
+const txDate = () => {
+  const d = now();
+  return {
+    display: d.toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"}) + " " + d.toLocaleTimeString("en-PH",{hour:"2-digit",minute:"2-digit"}),
+    iso: d.toISOString()
+  };
+};
+
+// ── Storage ──
+function loadState() {
+  try { const s = localStorage.getItem(STORAGE_KEY); return s ? JSON.parse(s) : null; } catch { return null; }
+}
+function saveState(s) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
+}
+
+// ── Allocation ──
+function allocate5050(current, amount) {
+  let { shortTerm, longTerm, wants, savings } = current;
+  const wantsPortion   = amount * 0.3;
+  const savingsPortion = amount * 0.2;
+  let needsRem = amount * 0.5;
+  const shortSpace = Math.max(0, SHORT_MAX - shortTerm);
+  if (shortSpace > 0) { const a = Math.min(needsRem, shortSpace); shortTerm += a; needsRem -= a; }
+  if (needsRem > 0)   { const longSpace = Math.max(0, LONG_MAX - longTerm); if (longSpace > 0) { const a = Math.min(needsRem, longSpace); longTerm += a; needsRem -= a; } }
+  savings += savingsPortion + needsRem;
+  wants   += wantsPortion;
+  return { shortTerm, longTerm, wants, savings };
+}
+function preview5050(current, amount) {
+  const next = allocate5050(current, amount);
+  const overflow = (amount * 0.5) - (next.shortTerm - current.shortTerm) - (next.longTerm - current.longTerm);
+  return {
+    shortTermAdd: next.shortTerm - current.shortTerm,
+    longTermAdd:  next.longTerm  - current.longTerm,
+    wantsAdd:     amount * 0.3,
+    savingsAdd:   amount * 0.2 + overflow,
+    overflow,
+  };
+}
+
+// ── Meta ──
+const DEPOSIT_MODES = [
+  { id: "classic",   label: "50/30/20",   icon: "⚖️",  desc: "Auto-split" },
+  { id: "shortTerm", label: "Short-term", icon: "⚡",  desc: "Needs only" },
+  { id: "longTerm",  label: "Long-term",  icon: "🏗️",  desc: "Needs only" },
+  { id: "wants",     label: "Wants",      icon: "🎯",  desc: "Wants only" },
+  { id: "savings",   label: "Savings",    icon: "💎",  desc: "Savings only" },
+];
+const WITHDRAW_BUCKETS = [
+  { key: "shortTerm", icon: "⚡", label: "Short-term", color: "#4ade80", dim: "rgba(74,222,128,0.12)",  border: "rgba(74,222,128,0.35)" },
+  { key: "longTerm",  icon: "🏗️",  label: "Long-term",  color: "#34d399", dim: "rgba(52,211,153,0.12)",  border: "rgba(52,211,153,0.35)" },
+  { key: "wants",     icon: "🎯", label: "Wants",      color: "#fb923c", dim: "rgba(251,146,60,0.12)",  border: "rgba(251,146,60,0.35)" },
+  { key: "savings",   icon: "💎", label: "Savings",    color: "#60a5fa", dim: "rgba(96,165,250,0.12)",  border: "rgba(96,165,250,0.35)" },
+];
+const bucketMeta = Object.fromEntries(WITHDRAW_BUCKETS.map(b => [b.key, b]));
+
+function buildLedger(history) {
+  const months = {};
+  history.forEach(tx => {
+    const key = monthKey(tx.iso || tx.date);
+    if (!months[key]) months[key] = { deposits: 0, withdrawals: 0, txCount: 0 };
+    if (tx.type === "deposit")  months[key].deposits    += tx.amount;
+    if (tx.type === "withdraw") months[key].withdrawals += tx.amount;
+    months[key].txCount++;
+  });
+  return Object.entries(months).sort((a, b) => b[0].localeCompare(a[0]));
+}
+
+// ── App state ──
+let state = loadState() || { shortTerm: 0, longTerm: 0, wants: 0, savings: 0, history: [] };
+let tab         = "deposit";
+let depositMode = "classic";
+let amount      = "";
+let wBucket     = null;
+let historyView = "ledger";
+
+function setState(fn) {
+  const next = fn(state);
+  if (!next) return;
+  state = next;
+  saveState(state);
+  render();
+}
+
+// ── Toast ──
+let toastTimer = null;
+function showToast(msg, type = "success") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = `toast ${type} show`;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = `toast ${type}`; }, 2800);
+}
+
+// ── Actions ──
+function doDeposit() {
+  const val = parseFloat(amount) || 0;
+  if (!val || val <= 0) { showToast("Enter a valid amount", "error"); return; }
+  const { display, iso } = txDate();
+  setState(s => {
+    let next = { ...s };
+    let label = "";
+    if (depositMode === "classic") {
+      next = { ...allocate5050(s, val), history: s.history };
+      label = "50/30/20";
+    } else if (depositMode === "shortTerm") {
+      if (s.shortTerm >= SHORT_MAX) { showToast("Short-term is already full", "error"); return null; }
+      const add = Math.min(val, SHORT_MAX - s.shortTerm);
+      next.shortTerm = s.shortTerm + add; label = "Short-term";
+    } else if (depositMode === "longTerm") {
+      if (s.longTerm >= LONG_MAX) { showToast("Long-term is already full", "error"); return null; }
+      const add = Math.min(val, LONG_MAX - s.longTerm);
+      next.longTerm = s.longTerm + add; label = "Long-term";
+    } else if (depositMode === "wants") {
+      next.wants = s.wants + val; label = "Wants";
+    } else if (depositMode === "savings") {
+      next.savings = s.savings + val; label = "Savings";
+    }
+    return { ...next, history: [...s.history, { type:"deposit", amount:val, mode:depositMode, modeLabel:label, date:display, iso }] };
+  });
+  showToast("Deposited " + fmt(val));
+  amount = ""; render();
+}
+
+function doWithdraw() {
+  const val = parseFloat(amount) || 0;
+  if (!val || val <= 0) { showToast("Enter a valid amount", "error"); return; }
+  if (!wBucket)          { showToast("Select a bucket", "error"); return; }
+  if (state[wBucket] < val) { showToast("Insufficient funds", "error"); return; }
+  const bLabel = bucketMeta[wBucket]?.label;
+  const { display, iso } = txDate();
+  setState(s => ({
+    ...s, [wBucket]: s[wBucket] - val,
+    history: [...s.history, { type:"withdraw", amount:val, bucket:wBucket, date:display, iso }],
+  }));
+  showToast("Withdrawn " + fmt(val) + " from " + bLabel);
+  amount = ""; wBucket = null; render();
+}
+
+function clearHistory() {
+  if (!state.history.length) return;
+  if (!confirm("Clear all transaction history?")) return;
+  setState(s => ({ ...s, history: [] }));
+}
+
+// ── Render helpers ──
+function previewRow(icon, label, color, value, empty) {
+  return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:8px;background:#1c1c27;">
+    <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:${color}">${icon} ${label}</span>
+    <span class="mono" style="font-size:12px;color:${value ? color : "#6b6a7d"}">${value ? "+" + value : "— " + (empty || "—")}</span>
+  </div>`;
+}
+
+// ── Main render ──
+function render() {
+  const val   = parseFloat(amount) || 0;
+  const total = state.shortTerm + state.longTerm + state.wants + state.savings;
+  const p     = (val > 0 && tab === "deposit" && depositMode === "classic") ? preview5050(state, val) : null;
+
+  let html = `
+  <div style="padding: env(safe-area-inset-top, 44px) 24px 20px; padding-top: calc(env(safe-area-inset-top, 0px) + 28px);">
+    <div class="mono" style="font-size:11px;letter-spacing:0.25em;text-transform:uppercase;color:#6b6a7d;margin-bottom:6px;">50 · 30 · 20</div>
+    <div style="font-size:32px;font-weight:800;letter-spacing:-0.03em;line-height:1;">Vault<span style="color:#a78bfa">.</span></div>
+    <div class="mono" style="margin-top:6px;font-size:13px;color:#6b6a7d;">Total: <span style="color:#f0eff5;font-size:15px;font-weight:500;">${fmt(total)}</span></div>
+  </div>
+
+  <!-- NEEDS CARD -->
+  <div style="padding:0 16px;margin-bottom:10px;">
+    <div style="background:#13131a;border:1px solid rgba(255,255,255,0.07);border-radius:16px;overflow:hidden;position:relative;">
+      <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,#4ade80,#34d399)"></div>
+      <div style="position:absolute;top:-30px;right:-30px;width:130px;height:130px;border-radius:50%;background:#4ade80;filter:blur(45px);opacity:0.07;pointer-events:none"></div>
+      <div style="padding:16px 20px 12px;display:flex;align-items:center;justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="width:28px;height:28px;border-radius:8px;background:rgba(74,222,128,0.12);display:flex;align-items:center;justify-content:center;font-size:14px;">🏠</div>
+          <span style="font-size:13px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#4ade80;">Needs</span>
+        </div>
+        <span class="mono" style="font-size:11px;color:#6b6a7d;background:#1c1c27;padding:2px 8px;border-radius:20px;">50%</span>
+      </div>
+      <div style="height:1px;background:rgba(255,255,255,0.05);margin:0 20px;"></div>
+      <!-- Short-term -->
+      <div style="padding:13px 20px 10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;">
+          <div style="display:flex;align-items:center;">
+            <span style="font-size:11px;color:#4ade80;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">⚡ Short-term</span>
+            ${state.shortTerm >= SHORT_MAX ? '<span class="full-badge">Full</span>' : ""}
+          </div>
+          <span class="mono" style="font-size:12px;color:#4ade80;">${fmt(state.shortTerm)} <span style="color:#6b6a7d;font-size:10px;">/ ${fmt(SHORT_MAX)}</span></span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct(state.shortTerm,SHORT_MAX)}%;background:linear-gradient(90deg,#4ade80,#86efac);"></div></div>
+        <div class="mono" style="font-size:10px;color:#6b6a7d;margin-top:4px;">${fmt(Math.max(0,SHORT_MAX-state.shortTerm))} remaining</div>
+      </div>
+      <div style="height:1px;background:rgba(255,255,255,0.04);margin:0 20px;"></div>
+      <!-- Long-term -->
+      <div style="padding:12px 20px 16px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;">
+          <div style="display:flex;align-items:center;">
+            <span style="font-size:11px;color:#34d399;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">🏗️ Long-term</span>
+            ${state.longTerm >= LONG_MAX ? '<span class="full-badge">Full</span>' : ""}
+          </div>
+          <span class="mono" style="font-size:12px;color:#34d399;">${fmt(state.longTerm)} <span style="color:#6b6a7d;font-size:10px;">/ ${fmt(LONG_MAX)}</span></span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct(state.longTerm,LONG_MAX)}%;background:linear-gradient(90deg,#34d399,#6ee7b7);"></div></div>
+        <div class="mono" style="font-size:10px;color:#6b6a7d;margin-top:4px;">${fmt(Math.max(0,LONG_MAX-state.longTerm))} remaining</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WANTS + SAVINGS -->
+  <div style="padding:0 16px;display:flex;flex-direction:column;gap:10px;">
+    ${[
+      { key:"wants",   icon:"🎯", label:"Wants",   pctLabel:"30%", color:"#fb923c", dim:"rgba(251,146,60,0.12)"  },
+      { key:"savings", icon:"💎", label:"Savings", pctLabel:"20%", color:"#60a5fa", dim:"rgba(96,165,250,0.12)"  },
+    ].map(cfg => `
+    <div style="background:#13131a;border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:18px 20px;position:relative;overflow:hidden;">
+      <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:${cfg.color};border-radius:16px 0 0 16px;"></div>
+      <div style="position:absolute;top:-30px;right:-30px;width:120px;height:120px;border-radius:50%;background:${cfg.color};filter:blur(40px);opacity:0.08;pointer-events:none;"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="width:28px;height:28px;border-radius:8px;background:${cfg.dim};display:flex;align-items:center;justify-content:center;font-size:14px;">${cfg.icon}</div>
+          <span style="font-size:13px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:${cfg.color};">${cfg.label}</span>
+        </div>
+        <span class="mono" style="font-size:11px;color:#6b6a7d;background:#1c1c27;padding:2px 8px;border-radius:20px;">${cfg.pctLabel}</span>
+      </div>
+      <div class="mono" style="font-size:26px;font-weight:500;letter-spacing:-0.02em;">
+        <span style="font-size:14px;color:#6b6a7d;margin-right:2px;">₱</span>${fmt(state[cfg.key]).replace("₱","")}
+      </div>
+    </div>`).join("")}
+  </div>
+
+  <!-- MAIN TABS -->
+  <div style="padding:20px 16px 0;">
+    <div style="display:flex;gap:6px;margin-bottom:14px;">
+      <button class="main-tab dep ${tab==="deposit" ?"active":""}" onclick="switchTab('deposit')">+ Deposit</button>
+      <button class="main-tab with ${tab==="withdraw"?"active":""}" onclick="switchTab('withdraw')">− Withdraw</button>
+      <button class="main-tab led ${tab==="ledger" ?"active":""}" onclick="switchTab('ledger')">📒 Ledger</button>
+    </div>
+
+    ${tab === "deposit" ? renderDeposit(val, p) : ""}
+    ${tab === "withdraw" ? renderWithdraw(val) : ""}
+    ${tab === "ledger"  ? renderLedger()  : ""}
+  </div>
+  `;
+
+  document.getElementById("root").innerHTML = html;
+
+  // Re-bind input if present
+  const inp = document.getElementById("main-input");
+  if (inp) {
+    inp.value = amount;
+    inp.addEventListener("input", e => { amount = e.target.value; render(); });
+    inp.addEventListener("keydown", e => {
+      if (e.key === "Enter") { tab === "deposit" ? doDeposit() : doWithdraw(); }
+    });
+  }
+}
+
+function renderDeposit(val, p) {
+  return `
+  <div style="background:#13131a;border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:20px;">
+    <div class="mono" style="font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:#6b6a7d;margin-bottom:8px;">Deposit to</div>
+    <div style="display:flex;gap:5px;margin-bottom:16px;">
+      ${DEPOSIT_MODES.map(m => `
+        <button class="dmode-btn ${depositMode===m.id?"active":""}" onclick="setDepositMode('${m.id}')">
+          <div style="font-size:14px;">${m.icon}</div>
+          <div style="font-size:9px;margin-top:2px;">${m.label}</div>
+        </button>`).join("")}
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+      <span class="mono" style="font-size:20px;color:#6b6a7d;flex-shrink:0;">₱</span>
+      <input id="main-input" type="number" placeholder="0.00" min="0" step="0.01" inputmode="decimal"
+        style="flex:1;background:#1c1c27;border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:12px 16px;font-family:'DM Mono',monospace;font-size:22px;font-weight:500;color:#f0eff5;width:100%;outline:none;" />
+    </div>
+    ${val > 0 ? renderDepositPreview(val, p) : ""}
+    <button class="action-btn" onclick="doDeposit()" style="background:#a78bfa;color:#0a0a0f;">Deposit</button>
+  </div>`;
+}
+
+function renderDepositPreview(val, p) {
+  let rows = "";
+  if (depositMode === "classic" && p) {
+    rows += previewRow("⚡","Short-term","#4ade80", p.shortTermAdd > 0 ? fmt(p.shortTermAdd) : null, "full");
+    rows += previewRow("🏗️","Long-term","#34d399",  p.longTermAdd  > 0 ? fmt(p.longTermAdd)  : null, "full");
+    rows += previewRow("🎯","Wants 30%","#fb923c", fmt(p.wantsAdd));
+    rows += `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:8px;background:#1c1c27;">
+      <div style="display:flex;align-items:center;">
+        <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#60a5fa;">💎 Savings 20%</span>
+        ${p.overflow > 0.005 ? `<span class="overflow-badge">+${fmt(p.overflow)} overflow</span>` : ""}
+      </div>
+      <span class="mono" style="font-size:12px;color:#60a5fa;">+${fmt(p.savingsAdd)}</span>
+    </div>`;
+  } else if (depositMode === "shortTerm") {
+    rows += previewRow("⚡","Short-term","#4ade80", state.shortTerm < SHORT_MAX ? fmt(Math.min(val, SHORT_MAX - state.shortTerm)) : null, "already full");
+  } else if (depositMode === "longTerm") {
+    rows += previewRow("🏗️","Long-term","#34d399", state.longTerm < LONG_MAX ? fmt(Math.min(val, LONG_MAX - state.longTerm)) : null, "already full");
+  } else if (depositMode === "wants") {
+    rows += previewRow("🎯","Wants","#fb923c", fmt(val));
+  } else if (depositMode === "savings") {
+    rows += previewRow("💎","Savings","#60a5fa", fmt(val));
+  }
+  return `<div style="display:flex;flex-direction:column;gap:5px;margin-bottom:14px;">${rows}</div>`;
+}
+
+function renderWithdraw(val) {
+  return `
+  <div style="background:#13131a;border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:20px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+      <span class="mono" style="font-size:20px;color:#6b6a7d;flex-shrink:0;">₱</span>
+      <input id="main-input" type="number" placeholder="0.00" min="0" step="0.01" inputmode="decimal"
+        style="flex:1;background:#1c1c27;border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:12px 16px;font-family:'DM Mono',monospace;font-size:22px;font-weight:500;color:#f0eff5;width:100%;outline:none;" />
+    </div>
+    <div class="mono" style="font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:#6b6a7d;margin-bottom:8px;">Withdraw from</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px;">
+      ${WITHDRAW_BUCKETS.map(b => `
+        <button class="wbucket-btn" onclick="selectBucket('${b.key}')"
+          style="${wBucket===b.key ? `background:${b.dim};border-color:${b.border};color:${b.color};` : ""}">
+          <div>${b.icon} ${b.label}</div>
+          <div class="mono" style="font-size:9px;margin-top:2px;opacity:0.7;">${fmt(state[b.key])}</div>
+          ${wBucket===b.key && val > 0 ? `<div class="mono" style="font-size:9px;margin-top:1px;color:${state[b.key]-val < 0 ? "#f87171" : b.color};">→ ${fmt(Math.max(0,state[b.key]-val))}</div>` : ""}
+        </button>`).join("")}
+    </div>
+    <button class="action-btn" onclick="doWithdraw()" style="background:#f87171;color:#0a0a0f;">Withdraw</button>
+  </div>`;
+}
+
+function renderLedger() {
+  const ledger = buildLedger(state.history);
+  return `
+  <div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div class="view-toggle">
+        <button class="vt-btn ${historyView==="ledger"?"active":""}" onclick="setHistoryView('ledger')">Monthly</button>
+        <button class="vt-btn ${historyView==="log"?"active":""}" onclick="setHistoryView('log')">All Tx</button>
+      </div>
+      <button class="clear-btn" onclick="clearHistory()">Clear all</button>
+    </div>
+
+    ${state.history.length === 0 ? `<div style="text-align:center;padding:40px 0;color:#6b6a7d;" class="mono" style="font-size:12px;letter-spacing:0.1em;">No transactions yet.</div>` : ""}
+
+    ${historyView === "ledger" && state.history.length > 0 ? ledger.map(([key, data]) => {
+      const net = data.deposits - data.withdrawals;
+      return `
+      <div class="ledger-month slide-in">
+        <div class="ledger-header">
+          <span style="font-size:13px;font-weight:700;color:#f0eff5;">${monthLabel(key)}</span>
+          <span class="mono" style="font-size:10px;color:#6b6a7d;">${data.txCount} tx</span>
+        </div>
+        <div class="ledger-row">
+          <span class="mono" style="font-size:11px;color:#6b6a7d;text-transform:uppercase;letter-spacing:0.08em;">↑ Total Deposited</span>
+          <span class="mono" style="font-size:13px;font-weight:500;color:#a78bfa;">+${fmt(data.deposits)}</span>
+        </div>
+        <div class="ledger-row">
+          <span class="mono" style="font-size:11px;color:#6b6a7d;text-transform:uppercase;letter-spacing:0.08em;">↓ Total Withdrawn</span>
+          <span class="mono" style="font-size:13px;font-weight:500;color:#f87171;">${data.withdrawals > 0 ? "-"+fmt(data.withdrawals) : fmt(0)}</span>
+        </div>
+        <div class="ledger-row" style="background:rgba(255,255,255,0.02);">
+          <span class="mono" style="font-size:11px;color:#f0eff5;text-transform:uppercase;letter-spacing:0.08em;font-weight:600;">Net</span>
+          <span class="mono" style="font-size:14px;font-weight:600;" class="${net>=0?"net-positive":"net-negative"}"
+            style="color:${net>=0?"#4ade80":"#f87171"};">${net>=0?"+":""}${fmt(net)}</span>
+        </div>
+      </div>`;
+    }).join("") : ""}
+
+    ${historyView === "log" && state.history.length > 0 ? `
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      ${[...state.history].reverse().map((tx, i) => {
+        const bMeta = tx.bucket ? bucketMeta[tx.bucket] : null;
+        const modeColor = tx.type === "deposit" ? "#a78bfa" : "#f87171";
+        return `
+        <div class="slide-in" style="background:#13131a;border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <span style="font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:${modeColor};">
+              ${tx.type==="deposit"?"↑ ":"↓ "}${tx.modeLabel || (tx.type==="deposit"?"Deposit":"Withdraw")}
+            </span>
+            ${bMeta ? `<span style="font-size:10px;color:${bMeta.color};">${bMeta.icon} ${bMeta.label}</span>` : ""}
+            <span class="mono" style="font-size:10px;color:#6b6a7d;">${tx.display || tx.date}</span>
+          </div>
+          <span class="mono" style="font-size:16px;font-weight:500;color:${modeColor};">
+            ${tx.type==="deposit"?"+":"-"}${fmt(tx.amount)}
+          </span>
+        </div>`;
+      }).join("")}
+    </div>` : ""}
+  </div>`;
+}
+
+// ── Global event handlers ──
+window.switchTab = function(t) {
+  tab = t; amount = ""; wBucket = null; render();
+};
+window.setDepositMode = function(m) {
+  depositMode = m; render();
+};
+window.selectBucket = function(k) {
+  wBucket = k; render();
+};
+window.setHistoryView = function(v) {
+  historyView = v; render();
+};
+window.doDeposit  = doDeposit;
+window.doWithdraw = doWithdraw;
+window.clearHistory = clearHistory;
+
+// ── Init ──
+render();
+
+// ── Service Worker ──
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
